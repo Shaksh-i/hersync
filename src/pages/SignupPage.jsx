@@ -1,21 +1,58 @@
 import React, { useState } from "react";
-import { Box, Typography, TextField, Button, Paper } from "@mui/material";
+import {
+  Box,
+  Typography,
+  TextField,
+  Button,
+  Paper,
+  MenuItem,
+} from "@mui/material";
 import { useNavigate } from "react-router-dom";
 
 const SignupPage = () => {
   const navigate = useNavigate();
-  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [lastPeriod, setLastPeriod] = useState("");
+  const [cycleLength, setCycleLength] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSignup = () => {
-    // You can later replace this with actual signup logic or API call
-    if (name && email && password) {
-      navigate("/home", {
-        state: { userName: name, fromSignup: true },
-      });
-    } else {
+  const handleSignup = async () => {
+    if (!username || !email || !password || !lastPeriod || !cycleLength) {
       alert("Please fill all fields before signing up!");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch("http://127.0.0.1:5000/api/auth/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          username,
+          email,
+          password,
+          last_period: lastPeriod,
+          cycle_length: parseInt(cycleLength),
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        alert("Signup successful! You can now log in.");
+        navigate("/"); // go back to login page
+      } else {
+        const errorData = await response.json();
+        alert(errorData.msg || "Signup failed. Try again!");
+      }
+    } catch (error) {
+      console.error("Signup Error:", error);
+      alert("Server error. Please try again later.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -24,7 +61,7 @@ const SignupPage = () => {
       sx={{
         width: "100vw",
         height: "100vh",
-        bgcolor: "#fff",
+        bgcolor: "#e0fff3",
         display: "flex",
         justifyContent: "center",
         alignItems: "center",
@@ -43,10 +80,10 @@ const SignupPage = () => {
       <Paper
         elevation={3}
         sx={{
-          bgcolor: "#e0fff3",
+          bgcolor: "#fff",
           p: 4,
           borderRadius: 3,
-          width: "320px",
+          width: "340px",
           textAlign: "center",
         }}
       >
@@ -54,17 +91,17 @@ const SignupPage = () => {
           variant="h6"
           sx={{ mb: 2, color: "#333", fontWeight: "bold" }}
         >
-          Sign Up
+          Create Account
         </Typography>
 
         <TextField
           fullWidth
-          label="Name"
+          label="Username"
           variant="outlined"
           size="small"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          sx={{ mb: 2, bgcolor: "#fff", borderRadius: 1 }}
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          sx={{ mb: 2 }}
         />
 
         <TextField
@@ -72,9 +109,10 @@ const SignupPage = () => {
           label="Email"
           variant="outlined"
           size="small"
+          type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          sx={{ mb: 2, bgcolor: "#fff", borderRadius: 1 }}
+          sx={{ mb: 2 }}
         />
 
         <TextField
@@ -85,8 +123,37 @@ const SignupPage = () => {
           size="small"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          sx={{ mb: 2, bgcolor: "#fff", borderRadius: 1 }}
+          sx={{ mb: 2 }}
         />
+
+        <TextField
+          fullWidth
+          label="Last Period Start Date"
+          type="date"
+          variant="outlined"
+          size="small"
+          value={lastPeriod}
+          onChange={(e) => setLastPeriod(e.target.value)}
+          sx={{ mb: 2 }}
+          InputLabelProps={{ shrink: true }}
+        />
+
+        <TextField
+          fullWidth
+          select
+          label="Average Cycle Length (days)"
+          variant="outlined"
+          size="small"
+          value={cycleLength}
+          onChange={(e) => setCycleLength(e.target.value)}
+          sx={{ mb: 2 }}
+        >
+          {[24, 25, 26, 27, 28, 29, 30, 31, 32].map((day) => (
+            <MenuItem key={day} value={day}>
+              {day} days
+            </MenuItem>
+          ))}
+        </TextField>
 
         <Button
           fullWidth
@@ -99,11 +166,11 @@ const SignupPage = () => {
             mb: 1,
           }}
           onClick={handleSignup}
+          disabled={loading}
         >
-          Sign Up
+          {loading ? "Signing up..." : "Sign Up"}
         </Button>
 
-        {/* Back Button */}
         <Button
           fullWidth
           variant="outlined"

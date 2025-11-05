@@ -5,8 +5,6 @@ import {
   Paper,
   Button,
   TextField,
-  Grid,
-  Slider,
   MenuItem,
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
@@ -18,8 +16,9 @@ const SymptomPage = () => {
 
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split("T")[0],
-    symptom: "",
-    severity: 3,
+    mood: "",
+    cramps: "",
+    flow: "",
     notes: "",
   });
 
@@ -29,17 +28,13 @@ const SymptomPage = () => {
 
   const handleSubmit = async () => {
     try {
-      const userEmail = localStorage.getItem("userEmail"); // or from context/auth
-      const res = await axios.post("http://127.0.0.1:5000/symptoms", {
-        email: userEmail,
-        date: formData.date,
-        symptom: formData.symptom,
-        severity: formData.severity,
-        notes: formData.notes,
-      });
-
+      const token = localStorage.getItem("token"); // assuming JWT stored
+      await axios.post(
+        "http://127.0.0.1:5000/api/symptoms/",
+        { ...formData },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
       alert("Symptom logged successfully!");
-      console.log("Response:", res.data);
       navigate("/home");
     } catch (err) {
       console.error("Error submitting symptom:", err);
@@ -54,106 +49,119 @@ const SymptomPage = () => {
         sx={{
           width: "100vw",
           minHeight: "100vh",
-          bgcolor: "#c8f7c5",
+          bgcolor: "#f0f9f0",
           display: "flex",
           justifyContent: "center",
-          alignItems: "center",
-          py: 4,
+          alignItems: "flex-start", // aligns card slightly above center
+          pt: 8, // padding top to move card down a bit
+          px: 2,
         }}
       >
         <Paper
-          elevation={4}
+          elevation={6}
           sx={{
             bgcolor: "#ffffff",
-            p: 5,
-            borderRadius: 3,
-            width: "80%",
-            maxWidth: "800px",
+            p: 6,
+            borderRadius: 4,
+            width: "95%",
+            maxWidth: "600px", // reduced width for vertical layout
           }}
         >
           <Typography
             variant="h5"
             align="center"
-            sx={{ mb: 4, fontWeight: "bold", color: "#2e7d32" }}
+            sx={{
+              mb: 4,
+              fontWeight: "bold",
+              color: "#2e7d32",
+              fontSize: "1.8rem",
+            }}
           >
-            Log Your Symptom
+            Log Your Period Symptoms
           </Typography>
 
-          <Grid container spacing={3}>
-            {/* Date Picker */}
-            <Grid item xs={12} sm={6}>
-              <TextField
-                label="Date"
-                type="date"
-                fullWidth
-                value={formData.date}
-                onChange={(e) => handleChange("date", e.target.value)}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
+          {/* Form Fields */}
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            {/* Date */}
+            <TextField
+              label="Date"
+              type="date"
+              fullWidth
+              value={formData.date}
+              onChange={(e) => handleChange("date", e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
 
-            {/* Symptom Selection */}
-            <Grid item xs={12} sm={6}>
-              <TextField
-                select
-                label="Symptom"
-                fullWidth
-                value={formData.symptom}
-                onChange={(e) => handleChange("symptom", e.target.value)}
-              >
-                {["Cramps", "Headache", "Fatigue", "Mood Swings", "Back Pain"].map(
-                  (sym) => (
-                    <MenuItem key={sym} value={sym}>
-                      {sym}
-                    </MenuItem>
-                  )
-                )}
-              </TextField>
-            </Grid>
+            {/* Mood */}
+            <TextField
+              select
+              label="Mood"
+              fullWidth
+              value={formData.mood}
+              onChange={(e) => handleChange("mood", e.target.value)}
+            >
+              {["Happy 😊", "Irritable 😤", "Sad 😢", "Anxious 😟", "Tired 😴"].map(
+                (option) => (
+                  <MenuItem key={option} value={option}>
+                    {option}
+                  </MenuItem>
+                )
+              )}
+            </TextField>
 
-            {/* Severity Slider */}
-            <Grid item xs={12}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 500, mb: 1 }}>
-                Severity
-              </Typography>
-              <Slider
-                value={formData.severity}
-                onChange={(e, val) => handleChange("severity", val)}
-                min={1}
-                max={5}
-                step={1}
-                marks
-                valueLabelDisplay="auto"
-                sx={{
-                  color: "#7FB77E",
-                }}
-              />
-            </Grid>
+            {/* Cramps */}
+            <TextField
+              select
+              label="Cramps Intensity"
+              fullWidth
+              value={formData.cramps}
+              onChange={(e) => handleChange("cramps", e.target.value)}
+            >
+              {["None", "Mild", "Moderate", "Severe"].map((option) => (
+                <MenuItem key={option} value={option}>
+                  {option}
+                </MenuItem>
+              ))}
+            </TextField>
+
+            {/* Flow */}
+            <TextField
+              select
+              label="Flow Level"
+              fullWidth
+              value={formData.flow}
+              onChange={(e) => handleChange("flow", e.target.value)}
+            >
+              {["Light", "Medium", "Heavy"].map((option) => (
+                <MenuItem key={option} value={option}>
+                  {option}
+                </MenuItem>
+              ))}
+            </TextField>
 
             {/* Notes */}
-            <Grid item xs={12}>
-              <TextField
-                label="Additional Notes (optional)"
-                multiline
-                rows={4}
-                fullWidth
-                value={formData.notes}
-                onChange={(e) => handleChange("notes", e.target.value)}
-              />
-            </Grid>
-          </Grid>
+            <TextField
+              label="Additional Notes (optional)"
+              multiline
+              rows={4}
+              fullWidth
+              value={formData.notes}
+              onChange={(e) => handleChange("notes", e.target.value)}
+            />
+          </Box>
 
           {/* Buttons */}
-          <Box textAlign="center" sx={{ mt: 4 }}>
+          <Box textAlign="center" sx={{ mt: 5 }}>
             <Button
               variant="contained"
               sx={{
                 backgroundColor: "#7FB77E",
                 color: "#fff",
                 fontWeight: "bold",
-                px: 4,
+                px: 5,
+                py: 1.5,
                 "&:hover": { backgroundColor: "#6fa86e" },
-                mr: 2,
+                mr: 3,
               }}
               onClick={handleSubmit}
             >
@@ -166,11 +174,13 @@ const SymptomPage = () => {
                 color: "#00b894",
                 borderColor: "#00b894",
                 fontWeight: "bold",
+                px: 4,
+                py: 1.5,
                 "&:hover": { backgroundColor: "#eafff7" },
               }}
               onClick={() => navigate("/home")}
             >
-              ← Back to Home Page
+              ← Back to Home
             </Button>
           </Box>
         </Paper>

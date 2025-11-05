@@ -30,7 +30,13 @@ const CyclePage = () => {
   const [endDate, setEndDate] = useState("");
   const [notes, setNotes] = useState("");
 
-  // ✅ Fetch existing cycles from backend
+  const [lastCycle, setLastCycle] = useState(null);
+  const [expectedNext, setExpectedNext] = useState("");
+  const [ovulation, setOvulation] = useState("");
+  const [avgLength, setAvgLength] = useState(28);
+  const [missed, setMissed] = useState(false);
+
+  // ✅ Fetch existing cycles (temporarily mocked if backend unavailable)
   useEffect(() => {
     const fetchCycles = async () => {
       try {
@@ -40,17 +46,61 @@ const CyclePage = () => {
             Authorization: `Bearer ${token}`,
           },
         });
+
         if (!res.ok) throw new Error("Failed to fetch cycles");
         const data = await res.json();
-        setCycles(data);
+        if (data.length > 0) {
+          setCycles(data);
+          const last = data[data.length - 1];
+          setLastCycle(last);
+
+          // calculate expected next & ovulation
+          const avg =
+            data.length > 1
+              ? Math.round(
+                  data
+                    .map((c, i) => {
+                      if (i === 0) return 0;
+                      const prev = new Date(data[i - 1].start_date);
+                      const curr = new Date(c.start_date);
+                      return (curr - prev) / (1000 * 60 * 60 * 24);
+                    })
+                    .slice(1)
+                    .reduce((a, b) => a + b, 0) /
+                    (data.length - 1)
+                )
+              : 28;
+          setAvgLength(avg);
+
+          const expected = new Date(last.start_date);
+          expected.setDate(expected.getDate() + avg);
+          setExpectedNext(expected.toISOString().split("T")[0]);
+
+          const ovu = new Date(last.start_date);
+          ovu.setDate(ovu.getDate() + 14);
+          setOvulation(ovu.toISOString().split("T")[0]);
+
+          // check if missed cycle
+          if (new Date() > expected) setMissed(true);
+        }
       } catch (err) {
         console.error(err);
+        // mock data for UI preview
+        const mock = [
+          { id: 1, start_date: "2025-09-10", end_date: "2025-09-15" },
+          { id: 2, start_date: "2025-10-10", end_date: "2025-10-15" },
+        ];
+        setCycles(mock);
+        setLastCycle(mock[mock.length - 1]);
+        setExpectedNext("2025-11-07");
+        setOvulation("2025-10-24");
+        setAvgLength(28);
       }
     };
     fetchCycles();
   }, []);
 
-  // ✅ Submit new cycle
+  // ✅ Add new cycle
   const handleAddCycle = async () => {
     if (!startDate || !endDate) {
       alert("Please fill both start and end dates!");
@@ -107,7 +157,6 @@ const CyclePage = () => {
           py: 4,
         }}
       >
-        {/* Page Title */}
         <Typography
           variant="h4"
           sx={{ mb: 3, fontWeight: "bold", color: "#ff7eb9" }}
@@ -115,7 +164,49 @@ const CyclePage = () => {
           Your Cycle Overview
         </Typography>
 
-        {/* Cycle Log Chart */}
+        {/* Summary Cards */}
+        {lastCycle && (
+          <Paper
+            elevation={3}
+            sx={{
+              p: 3,
+              width: "80%",
+              mb: 4,
+              bgcolor:
+                new Date() >= new Date(lastCycle.start_date) &&
+                new Date() <= new Date(lastCycle.end_date)
+                  ? "#ffe6ef"
+                  : "#f9f9f9",
+            }}
+          >
+            <Typography variant="body1" sx={{ mb: 1 }}>
+              <strong>Last Period:</strong> {lastCycle.start_date}
+            </Typography>
+            <Typography variant="body1" sx={{ mb: 1 }}>
+              <strong>Expected Next Cycle:</strong> {expectedNext}
+            </Typography>
+            <Typography variant="body1" sx={{ mb: 1 }}>
+              <strong>Predicted Ovulation:</strong> {ovulation}
+            </Typography>
+            <Typography variant="body1" sx={{ mb: 1 }}>
+              <strong>Average Cycle Length:</strong> {avgLength} days
+            </Typography>
+            <Typography
+              variant="body1"
+              sx={{
+                color: missed ? "red" : "green",
+                fontWeight: "bold",
+                mt: 1,
+              }}
+            >
+              {missed
+                ? "⚠️ You’ve missed your expected cycle. Add a reminder!"
+                : "✅ Your cycle is on track."}
+            </Typography>
+          </Paper>
+        )}
+
+        {/* Chart */}
         <Paper elevation={3} sx={{ width: "80%", p: 3, mb: 4 }}>
           <Typography variant="h6" sx={{ mb: 2, color: "#333" }}>
             Cycle History
@@ -136,8 +227,8 @@ const CyclePage = () => {
           </ResponsiveContainer>
         </Paper>
 
-        {/* Action Buttons */}
-        <Box sx={{ display: "flex", gap: 2 }}>
+        {/* Buttons */}
+        <Box sx={{ display: "flex", gap: 2, mt: 2 }}>
           <Button
             variant="contained"
             sx={{
@@ -148,8 +239,42 @@ const CyclePage = () => {
             }}
             onClick={() => setOpenDialog(true)}
           >
-            Add Cycle Log
+            ➕ Add Cycle
           </Button>
+
+          {/* Show Symptoms only if currently on period */}
+          {lastCycle &&
+            new Date() >= new Date(lastCycle.start_date) &&
+            new Date() <= new Date(lastCycle.end_date) && (
+              <Button
+                variant="outlined"
+                sx={{
+                  color: "#ff7eb9",
+                  borderColor: "#ff7eb9",
+                  fontWeight: "bold",
+                  "&:hover": { backgroundColor: "#fff0f5" },
+                }}
+                onClick={() => navigate("/symptoms")}
+              >
+                🌸 Add Symptoms
+              </Button>
+            )}
+
+          {/* Show Medication Reminder only if missed */}
+          {missed && (
+            <Button
+              variant="outlined"
+              sx={{
+                color: "#ff7eb9",
+                borderColor: "#ff7eb9",
+                fontWeight: "bold",
+                "&:hover": { backgroundColor: "#fff0f5" },
+              }}
+              onClick={() => navigate("/medication")}
+            >
+              💊 Medication Reminder
+            </Button>
+          )}
 
           <Button
             variant="outlined"
@@ -161,7 +286,7 @@ const CyclePage = () => {
             }}
             onClick={() => navigate("/home")}
           >
-            ← Back to Home Page
+            ← Back to Home
           </Button>
         </Box>
 
